@@ -1,0 +1,1 @@
+% Impl manual: Roberts, Prewitt, Sobel, Laplace, LoG & Canny
