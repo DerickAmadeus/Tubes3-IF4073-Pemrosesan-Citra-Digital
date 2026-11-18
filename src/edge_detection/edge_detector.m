@@ -40,7 +40,6 @@ function [Jedge, msg] = edge_detector(img, method, varargin)
             custom_H = [];
             if ~isempty(varargin), variant = varargin{1}; end
             if length(varargin) >= 2, custom_H = varargin{2}; end
-            
             [Jedge, msg] = apply_laplace(I, variant, custom_H);
 
         case 'log'
@@ -49,7 +48,6 @@ function [Jedge, msg] = edge_detector(img, method, varargin)
             variant = '8-neighbor-neg';
             if ~isempty(varargin), sigma = varargin{1}; end
             if length(varargin) >= 2, variant = varargin{2}; end
-            
             Jedge = apply_log(I, sigma, variant);
 
         case 'canny'
@@ -60,7 +58,6 @@ function [Jedge, msg] = edge_detector(img, method, varargin)
             if ~isempty(varargin), is_auto = varargin{1}; end
             if length(varargin) >= 2 && ~is_auto, thresh = varargin{2}; end
             if length(varargin) >= 3, sigma = varargin{3}; end
-            
             Jedge = apply_canny(I, is_auto, thresh, sigma);
 
         otherwise

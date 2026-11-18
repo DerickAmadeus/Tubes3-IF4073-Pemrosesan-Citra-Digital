@@ -18,7 +18,7 @@ function [segmented_img, binary_mask] = segment_object_edge(img, edge_img, thres
 %   - segmented_img : Citra hasil segmentasi objek (uint8)
 %   - binary_mask   : Mask biner objek padat (logical)
 
-    % 1. Inisialisasi Parameter Default
+    % Inisialisasi Parameter Default
     if nargin < 3 || isempty(thresh_method)
         thresh_method = 'otsu';
     end
@@ -31,7 +31,7 @@ function [segmented_img, binary_mask] = segment_object_edge(img, edge_img, thres
     if length(varargin) >= 2 && ~isempty(varargin{2}), se_radius = varargin{2}; end
     if length(varargin) >= 3 && ~isempty(varargin{3}), min_area = varargin{3}; end
 
-    % 2. Thresholding (Mengubah Edge Map Gradien ke Citra Biner BW)
+    % Thresholding (Mengubah Edge Map Gradien ke Citra Biner)
     if islogical(edge_img)
         BW = edge_img;
     else
@@ -63,15 +63,15 @@ function [segmented_img, binary_mask] = segment_object_edge(img, edge_img, thres
         end
     end
 
-    % 3. Operasi Morfologi (Closing Celah Tepi)
+    % Operasi Morfologi (Closing Celah Tepi)
     se = strel('disk', se_radius);
     BW_closed = imclose(BW, se);
 
-    % 4. Hole Filling dan Pembersihan Noise Region
+    % Hole Filling dan Pembersihan Noise Region
     BW_filled = imfill(BW_closed, 'holes');
     binary_mask = bwareaopen(BW_filled, min_area);
 
-    % 5. Masking (Memotong Objek dari Citra Asli)
+    % Masking (Memotong Objek dari Citra Asli)
     segmented_img = img;
     if size(img, 3) == 3
         for c = 1:3
