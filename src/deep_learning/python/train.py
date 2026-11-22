@@ -25,7 +25,7 @@ def train():
     BATCH_SIZE = 4
     LEARNING_RATE = 1e-3
     DATA_DIR = os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "../../../data/CamVid")
+        os.path.join(os.path.dirname(__file__), "../../../datasets/CamVid")
     )
     SAVE_DIR = os.path.abspath(
         os.path.join(os.path.dirname(__file__), "../../models")
