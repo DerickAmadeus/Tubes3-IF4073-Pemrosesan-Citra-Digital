@@ -1,5 +1,6 @@
 import os
 import sys
+import argparse
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
@@ -11,6 +12,25 @@ if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     except Exception:
         pass
+
+MODEL_CONFIGS = {
+    "deeplab": {
+        "label": "DeepLabV3+ (ResNet34)",
+        "path": "../../models/camvid_deeplab_resnet34.pth",
+        "architecture": "DeepLabV3Plus",
+        "backbone": "resnet34",
+        "image_size": (368, 480),
+        "sample_dir": "test_samples_deeplab",
+    },
+    "unetpp": {
+        "label": "U-Net++ (ResNet34)",
+        "path": "../../models/camvid_unetpp_resnet34.pth",
+        "architecture": "UnetPlusPlus",
+        "backbone": "resnet34",
+        "image_size": (384, 480),
+        "sample_dir": "test_samples_unetpp",
+    }
+}
 
 
 def mask_to_rgb(mask):
@@ -40,22 +60,22 @@ def compute_metrics(conf_matrix):
     return pixel_acc, iou_per_class, miou
 
 
-def evaluate():
-    MODEL_PATH = "../../models/camvid_best_model.pth"
-    OUT_DIR = "../../results_dl"
-    os.makedirs(OUT_DIR, exist_ok=True)
-    os.makedirs(os.path.join(OUT_DIR, "test_samples"), exist_ok=True)
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+def evaluate_single(cfg, device, out_dir):
+    samples_dir = os.path.join(out_dir, cfg["sample_dir"])
+    os.makedirs(samples_dir, exist_ok=True)
 
-    # Tidak perlu argumen path karena dataset.py sudah auto-detect ke datasets/CamVid
-    _, _, test_loader = get_camvid_dataloaders(batch_size=4, num_workers=0)
+    _, _, test_loader = get_camvid_dataloaders(
+        batch_size=4,
+        image_size=cfg["image_size"],
+        num_workers=0,
+    )
 
     model = build_camvid_model(
-        architecture="DeepLabV3Plus",
-        backbone="mobilenet_v2",
-        num_classes=11
+        architecture=cfg["architecture"],
+        backbone=cfg["backbone"],
+        num_classes=11,
     ).to(device)
-    model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
+    model.load_state_dict(torch.load(cfg["path"], map_location=device))
     model.eval()
 
     num_classes = 11
@@ -73,7 +93,7 @@ def evaluate():
                 valid = (t >= 0) & (t < num_classes)
                 hist = np.bincount(
                     num_classes * t[valid].astype(int) + p[valid].astype(int),
-                    minlength=num_classes ** 2
+                    minlength=num_classes ** 2,
                 ).reshape(num_classes, num_classes)
                 conf_matrix += hist
 
@@ -91,28 +111,79 @@ def evaluate():
                     axes[1].imshow(gt_rgb)
                     axes[1].set_title("Ground Truth (11 Kelas)")
                     axes[2].imshow(pred_rgb)
-                    axes[2].set_title("Prediksi Model CNN")
+                    axes[2].set_title(f"Prediksi {cfg['label']}")
                     for ax in axes:
                         ax.axis("off")
 
                     plt.tight_layout()
-                    plt.savefig(os.path.join(OUT_DIR, f"test_sample_{saved_samples+1}.png"), dpi=150)
+                    plt.savefig(os.path.join(samples_dir, f"test_sample_{saved_samples+1}.png"), dpi=150)
                     plt.close(fig)
                     saved_samples += 1
 
     pixel_acc, iou_per_class, miou = compute_metrics(conf_matrix)
 
-    print("\n" + "="*45)
-    print("       HASIL EVALUASI TEST SET CAMVID (20%)    ")
-    print("="*45)
+    print("\n" + "=" * 48)
+    print(f"  HASIL EVALUASI: {cfg['label']}")
+    print("=" * 48)
     print(f"Global Pixel Accuracy : {pixel_acc*100:.2f}%")
     print(f"Mean IoU (mIoU)       : {miou*100:.2f}%")
-    print("-" * 45)
+    print("-" * 48)
     for idx, cls_name in enumerate(CAMVID_CLASSES):
         print(f"  {cls_name:<12} : {iou_per_class[idx]*100:.2f}%")
-    print("="*45)
-    print(f"[OK] 5 gambar perbandingan disimpan di: {os.path.abspath(OUT_DIR)}")
+    print("=" * 48)
+    print(f"[OK] Sampel visual disimpan di: {os.path.abspath(samples_dir)}")
+
+    return {
+        "label": cfg["label"],
+        "pixel_acc": pixel_acc,
+        "miou": miou,
+        "iou_per_class": iou_per_class,
+    }
 
 
-if __name__ == '__main__':
-    evaluate()
+def main():
+    parser = argparse.ArgumentParser(description="Evaluasi model segmentasi CamVid")
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="all",
+        choices=["all", "deeplab", "unetpp"],
+        help="Pilih model yang akan dievaluasi (default: all)",
+    )
+    args = parser.parse_args()
+
+    OUT_DIR = "../../results_dl"
+    os.makedirs(OUT_DIR, exist_ok=True)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    targets = ["deeplab", "unetpp"] if args.model == "all" else [args.model]
+    results = []
+
+    for key in targets:
+        cfg = MODEL_CONFIGS[key]
+        if not os.path.exists(cfg["path"]):
+            if args.model != "all":
+                raise FileNotFoundError(f"File model tidak ditemukan: {cfg['path']}")
+            print(f"[SKIP] {cfg['label']} belum tersedia ({cfg['path']})")
+            continue
+        results.append(evaluate_single(cfg, device, OUT_DIR))
+
+    # Tampilkan ringkasan perbandingan jika lebih dari 1 model dievaluasi
+    if len(results) > 1:
+        print("\n" + "=" * 68)
+        print("               RINGKASAN PERBANDINGAN MODEL (TEST SET)              ")
+        print("=" * 68)
+        header = f"{'Kelas / Metrik':<18} | " + " | ".join(f"{r['label']:<21}" for r in results)
+        print(header)
+        print("-" * len(header))
+        print(f"{'Pixel Accuracy':<18} | " + " | ".join(f"{r['pixel_acc']*100:>20.2f}%" for r in results))
+        print(f"{'Mean IoU (mIoU)':<18} | " + " | ".join(f"{r['miou']*100:>20.2f}%" for r in results))
+        print("-" * len(header))
+        for idx, cls_name in enumerate(CAMVID_CLASSES):
+            row = f"{cls_name:<18} | " + " | ".join(f"{r['iou_per_class'][idx]*100:>20.2f}%" for r in results)
+            print(row)
+        print("=" * len(header))
+
+
+if __name__ == "__main__":
+    main()
