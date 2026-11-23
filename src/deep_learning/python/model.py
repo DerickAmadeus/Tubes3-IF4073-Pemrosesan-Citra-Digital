@@ -1,25 +1,22 @@
 import torch.nn as nn
 import segmentation_models_pytorch as smp
 
-def build_camvid_model(architecture="DeepLabV3Plus", backbone="mobilenet_v2", num_classes=11):
-    if architecture == "DeepLabV3Plus":
-        model = smp.DeepLabV3Plus(
-            encoder_name=backbone,
-            encoder_weights="imagenet",
-            in_channels=3,
-            classes=num_classes,     
-        )
-    elif architecture == "Unet":
-        model = smp.Unet(
-            encoder_name=backbone,
-            encoder_weights="imagenet",
-            in_channels=3,
-            classes=num_classes,
-        )
-    else:
-        raise ValueError(f"Arsitektur '{architecture}' belum didukung.")
-        
-    return model
+def build_camvid_model(architecture="DeepLabV3Plus", backbone="resnet34", num_classes=11):
+    arch_map = {
+        "DeepLabV3Plus": smp.DeepLabV3Plus,
+        "Unet": smp.Unet,
+        "UnetPlusPlus": smp.UnetPlusPlus,
+        "FPN": smp.FPN,
+    }
+    if architecture not in arch_map:
+        raise ValueError(f"Arsitektur '{architecture}' tidak didukung. Pilih: {list(arch_map.keys())}")
+
+    return arch_map[architecture](
+        encoder_name=backbone,
+        encoder_weights="imagenet",
+        in_channels=3,
+        classes=num_classes,
+    )
 
 if __name__ == "__main__":
     # Test instansiasi model lokal (Sanity Check)
