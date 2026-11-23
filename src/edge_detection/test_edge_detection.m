@@ -5,7 +5,7 @@ clc; clear; close all;
 % 1. Inisialisasi Jalur Dataset
 current_dir = fileparts(mfilename('fullpath'));
 root_dir    = fullfile(current_dir, '..', '..');
-image_files = dir(fullfile(root_dir, 'datasets', '**', '*.jpg'));
+image_files = dir(fullfile(root_dir, 'datasets', '**', '*.png'));
 
 if isempty(image_files)
     error('File gambar tidak ditemukan di folder datasets! Pastikan folder datasets terisi gambar BSDS500.');

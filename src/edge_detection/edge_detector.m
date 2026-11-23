@@ -43,12 +43,14 @@ function [Jedge, msg] = edge_detector(img, method, varargin)
             [Jedge, msg] = apply_laplace(I, variant, custom_H);
 
         case 'log'
-            % Parsing parameter: sigma, laplace_variant
+            % Parsing parameter: sigma, laplace_variant, custom_H
             sigma = 1.4;
             variant = '8-neighbor-neg';
+            custom_H = [];
             if ~isempty(varargin), sigma = varargin{1}; end
             if length(varargin) >= 2, variant = varargin{2}; end
-            Jedge = apply_log(I, sigma, variant);
+            if length(varargin) >= 3, custom_H = varargin{3}; end
+            [Jedge, msg] = apply_log(I, sigma, variant, custom_H);
 
         case 'canny'
             % Parsing parameter: is_auto, thresh [t_low, t_high], sigma
@@ -165,14 +167,14 @@ function [Jedge, msg] = apply_laplace(I, variant, custom_H)
     Jedge = uint8(J_double);
 end
 
-function Jedge = apply_log(I, sigma, variant)
-    % Operasi 2 Tahap:Gaussian Smoothing + Laplace
+function [Jedge, msg] = apply_log(I, sigma, variant, custom_H)
+    % Operasi 2 Tahap: Gaussian Smoothing + Laplace
 
     % 1. Image Smoothing dengan Gaussian Filter
     I_smooth = imgaussfilt(I, sigma);
     
     % 2. Terapkan Operator Laplace pada citra hasil smoothing
-    [Jedge, ~] = apply_laplace(I_smooth, variant, []);
+    [Jedge, msg] = apply_laplace(I_smooth, variant, custom_H);
 end
 
 function Jedge = apply_canny(I, is_auto, thresh, sigma)

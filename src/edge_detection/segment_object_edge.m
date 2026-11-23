@@ -63,13 +63,15 @@ function [segmented_img, binary_mask] = segment_object_edge(img, edge_img, thres
         end
     end
 
-    % Operasi Morfologi (Closing Celah Tepi)
+    % Operasi Morfologi (Bersihkan Bintik Awal & Closing Celah Tepi)
+    BW_clean = bwareaopen(BW, 30);
     se = strel('disk', se_radius);
-    BW_closed = imclose(BW, se);
+    BW_closed = imclose(BW_clean, se);
 
-    % Hole Filling dan Pembersihan Noise Region
+    % Hole Filling, Opening (Kikis Garis Tipis), dan Pembersihan Noise Region
     BW_filled = imfill(BW_closed, 'holes');
-    binary_mask = bwareaopen(BW_filled, min_area);
+    BW_opened = imopen(BW_filled, se);
+    binary_mask = bwareaopen(BW_opened, min_area);
 
     % Masking (Memotong Objek dari Citra Asli)
     segmented_img = img;
