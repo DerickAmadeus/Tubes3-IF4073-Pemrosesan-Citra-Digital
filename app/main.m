@@ -1,7 +1,7 @@
 function main()
-    % =========================================================================
+    % ==================================
     % INISIALISASI PATH & STATE APLIKASI
-    % =========================================================================
+    % ==================================
     current_dir = fileparts(mfilename('fullpath'));
     root_dir    = fullfile(current_dir, '..');
     addpath(genpath(fullfile(root_dir, 'src')));
@@ -44,7 +44,7 @@ function main()
     % =========================================================================
     % PEMBUATAN JENDELA UTAMA
     % =========================================================================
-    fig = figure('Name', 'Tugas Segmentasi Citra & Deep Learning (CNN)', ...
+    fig = figure('Name', 'Segmentasi Citra dengan Deteksi Tepi, Split and Merge, dan Deep Learning', ...
                  'NumberTitle', 'off', 'MenuBar', 'none', 'Resize', 'off', ...
                  'Position', [50, 50, 1320, 680]);
 
@@ -54,14 +54,14 @@ function main()
     pnlLeft = uipanel('Parent', fig, 'Title', 'Panel Kontrol', ...
                       'FontWeight', 'bold', 'Units', 'pixels', 'Position', [10, 10, 480, 660]);
 
-    pnlMeth = uipanel('Parent', pnlLeft, 'Title', '1. Metode Segmentasi', ...
+    pnlMeth = uipanel('Parent', pnlLeft, 'Title', 'Metode Segmentasi', ...
                      'FontWeight', 'bold', 'Units', 'pixels', 'Position', [10, 580, 458, 60]);
-    metodeList = {'Split and Merge (BSDS500)', 'Edge Detection (BSDS500)', 'Deep Learning CNN (CamVid)'};
+    metodeList = {'Split and Merge', 'Edge Detection', 'Semantic Segmentation (Deep Learning)'};
     popMethod = uicontrol('Parent', pnlMeth, 'Style', 'popupmenu', ...
                           'String', metodeList, 'Value', 1, ...
                           'Position', [10, 10, 430, 25], 'Callback', @methodChanged);
 
-    pnlImg = uipanel('Parent', pnlLeft, 'Title', '2. Input Citra Uji', ...
+    pnlImg = uipanel('Parent', pnlLeft, 'Title', 'Input Citra Uji', ...
                      'FontWeight', 'bold', 'Units', 'pixels', 'Position', [10, 500, 458, 70]);
     uicontrol('Parent', pnlImg, 'Style', 'text', 'String', 'File:', ...
               'HorizontalAlignment', 'left', 'Position', [10, 18, 40, 20]);
@@ -71,7 +71,7 @@ function main()
               'FontWeight', 'bold', 'Position', [350, 15, 95, 25], 'Callback', @(~,~) loadImage());
 
     % 3. Parameter Konfigurasi (Dinamis)
-    pnlParams = uipanel('Parent', pnlLeft, 'Title', '3. Parameter Konfigurasi', ...
+    pnlParams = uipanel('Parent', pnlLeft, 'Title', 'Parameter Konfigurasi', ...
                         'FontWeight', 'bold', 'Units', 'pixels', 'Position', [10, 310, 458, 180]);
     
     % --- KELOMPOK INPUT: SPLIT AND MERGE (Hybrid Input) ---
@@ -83,7 +83,7 @@ function main()
     sldMinDim = uicontrol('Parent', pnlParams, 'Style', 'slider', 'Min', 2, 'Max', 128, 'Value', 4, 'SliderStep', [1/126, 10/126], 'Position', [150, 105, 250, 20], 'Callback', @smSliderUpdate);
     editMinDimVal = uicontrol('Parent', pnlParams, 'Style', 'edit', 'String', '4', 'Position', [410, 105, 35, 22], 'Callback', @smTextUpdate);
     
-    chkPseudo = uicontrol('Parent', pnlParams, 'Style', 'checkbox', 'String', 'Gunakan Mode Warna Acak (Pseudo-Color)', ...
+    chkPseudo = uicontrol('Parent', pnlParams, 'Style', 'checkbox', 'String', 'Gunakan Mode Warna Acak', ...
                           'Position', [10, 50, 300, 20], 'Callback', @(~,~) updateVisuals(true));
                           
     groupSplitMerge = [txtThresh, sldThresh, editThreshVal, txtMinDim, sldMinDim, editMinDimVal, chkPseudo];
@@ -96,22 +96,21 @@ function main()
     sldSigma = uicontrol('Parent', pnlParams, 'Style', 'slider', 'Min', 0.1, 'Max', 10, 'Value', 1.4, 'Position', [240, 135, 150, 20], 'Visible', 'off', 'Callback', @edgeInputChanged);
     editSigmaVal = uicontrol('Parent', pnlParams, 'Style', 'edit', 'String', '1.4', 'Position', [400, 135, 35, 22], 'Visible', 'off', 'Callback', @edgeTextUpdate);
     
-    txtVariant = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Laplace Var:', 'HorizontalAlignment', 'left', 'Position', [10, 105, 70, 20], 'Visible', 'off');
+    txtVariant = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Kernel:', 'HorizontalAlignment', 'left', 'Position', [10, 105, 70, 20], 'Visible', 'off');
     matrixList = {'[1 1 1; 1 -8 1; 1 1 1]', '[0 1 0; 1 -4 1; 0 1 0]', '[-1 -1 -1; -1 8 -1; -1 -1 -1]', '[0 -1 0; -1 4 -1; 0 -1 0]', 'Custom Kernel...'};
     popVariant = uicontrol('Parent', pnlParams, 'Style', 'popupmenu', 'String', matrixList, 'Position', [80, 105, 170, 22], 'Visible', 'off', 'Callback', @variantChanged);
     
-    txtCustomK = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Input Matriks:', 'HorizontalAlignment', 'left', 'Position', [260, 105, 75, 20], 'Visible', 'off');
+    txtCustomK = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Input Kernel:', 'HorizontalAlignment', 'left', 'Position', [260, 105, 75, 20], 'Visible', 'off');
     editCustomK = uicontrol('Parent', pnlParams, 'Style', 'edit', 'String', '[1 2 1; 2 -12 2; 1 2 1]', 'Position', [340, 105, 100, 22], 'Visible', 'off', 'Callback', @edgeInputChanged);    
     
-    txtSegThresh = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Metode Biner:', 'HorizontalAlignment', 'left', 'Position', [10, 75, 80, 20]);
-    % Opsi 'Auto' telah dihapus
+    txtSegThresh = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Thresholding:', 'HorizontalAlignment', 'left', 'Position', [10, 75, 80, 20]);
     popSegThresh = uicontrol('Parent', pnlParams, 'Style', 'popupmenu', 'String', {'Otsu', 'Percentile', 'Manual'}, 'Position', [90, 75, 90, 22], 'Callback', @edgeSegThreshChanged);
     
     txtSegVal = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Nilai (0-100):', 'HorizontalAlignment', 'left', 'Position', [190, 75, 80, 20], 'Visible', 'off');
     sldSegVal = uicontrol('Parent', pnlParams, 'Style', 'slider', 'Min', 0, 'Max', 100, 'Value', 90, 'SliderStep', [1/100, 10/100], 'Position', [270, 75, 120, 20], 'Visible', 'off', 'Callback', @edgeInputChanged);
     editSegVal = uicontrol('Parent', pnlParams, 'Style', 'edit', 'String', '90', 'Position', [400, 75, 35, 22], 'Visible', 'off', 'Callback', @edgeTextUpdate);
     
-    txtSeRadius = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Radius Morph:', 'HorizontalAlignment', 'left', 'Position', [10, 45, 80, 20]);
+    txtSeRadius = uicontrol('Parent', pnlParams, 'Style', 'text', 'String', 'Close Radius:', 'HorizontalAlignment', 'left', 'Position', [10, 45, 80, 20]);
     sldSeRadius = uicontrol('Parent', pnlParams, 'Style', 'slider', 'Min', 1, 'Max', 20, 'Value', 3, 'SliderStep', [1/19, 5/19], 'Position', [90, 45, 80, 20], 'Callback', @edgeInputChanged);
     editSeRadius = uicontrol('Parent', pnlParams, 'Style', 'edit', 'String', '3', 'Position', [180, 45, 35, 22], 'Callback', @edgeTextUpdate);
     
@@ -157,7 +156,7 @@ function main()
     % -------------------------------------------------------------------------
     % PANEL KANAN: VISUALISASI (Lebar 810)
     % -------------------------------------------------------------------------
-    pnlRight = uipanel('Parent', fig, 'Title', 'Visualisasi Hasil Segmentasi (Gunakan ikon "..." untuk Export Gambar)', ...
+    pnlRight = uipanel('Parent', fig, 'Title', 'Visualisasi Hasil Segmentasi', ...
                        'FontWeight', 'bold', 'Units', 'pixels', 'Position', [500, 10, 810, 660]);
 
     axOrig  = axes('Parent', pnlRight, 'Position', [0.03, 0.35, 0.29, 0.45]);
@@ -485,7 +484,7 @@ function main()
             
             resetCanvas();
             axis(axOrig, 'on'); imshow(img, 'Parent', axOrig); title(axOrig, 'Citra Asli');
-
+            axtoolbar(axOrig, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
             set([btnProcess, btnReset], 'Enable', 'on');
 
             if val == 2
@@ -895,7 +894,7 @@ function main()
             
             dataMetrik = {
                 'Operator Tepi', upper(methodEdge);
-                'Metode Binarisasi', upper(threshMethod);
+                'Metode Thresholding', upper(threshMethod);
                 'Luas Area Objek (px)', num2str(objPx);
                 'Persentase Area', sprintf('%.2f %%', (objPx/totalPx)*100)
             };
@@ -946,6 +945,8 @@ function main()
             title(axSplit, 'Edge Map');
             title(axMerge, 'Segmented Object');
         end
+        axtoolbar(axSplit, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
+        axtoolbar(axMerge, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
     end
 
     % Panel tengah = Ground Truth, panel kanan = prediksi CNN (warna atau overlay)
@@ -960,6 +961,7 @@ function main()
         else
             imshow(appData.gtRgb, 'Parent', axSplit);
             title(axSplit, 'Ground Truth (11 Kelas)');
+            axtoolbar(axSplit, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
         end
 
         if isempty(appData.predIdx)
@@ -973,6 +975,7 @@ function main()
             end
             imshow(predImg, 'Parent', axMerge);
             title(axMerge, ['Prediksi ', appData.predModelLabel]);
+            axtoolbar(axMerge, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'}); 
         end
     end
 
