@@ -34,16 +34,47 @@ function nets = setup_onnx_model(models_dir, keys)
         key = keys{i};
         fpath = files.(key);
         if isfile(fpath)
+            % Peringatan "operator tidak didukung" dari importer diredam karena placeholder-nya
+            % langsung diganti oleh apply_onnx_patches. Jika ada operator lain yang belum
+            % ditangani, initialize di apply_onnx_patches tetap akan gagal dengan error.
+            warn_state = warning('off', 'all');
             try
                 % MATLAB R2023b atau lebih baru
-                nets.(key) = importNetworkFromONNX(fpath);
+                net = importNetworkFromONNX(fpath);
             catch
                 % Fallback untuk MATLAB R2020b - R2023a agar tetap menghasilkan dlnetwork
-                nets.(key) = importONNXNetwork(fpath, 'TargetNetwork', 'dlnetwork');
+                net = importONNXNetwork(fpath, 'TargetNetwork', 'dlnetwork');
             end
+            warning(warn_state);
+            [~, pkg_name] = fileparts(fpath);
+            nets.(key) = apply_onnx_patches(net, fullfile(base_dir, ['+' pkg_name]), ...
+                                            fullfile(base_dir, 'onnx_patches'));
             fprintf('[OK] Berhasil memuat model %s\n', key);
         else
             warning('File model tidak ditemukan: %s', fpath);
         end
+    end
+end
+
+function net = apply_onnx_patches(net, pkg_dir, patch_dir)
+% Operator ONNX yang tidak didukung importer diganti placeholder kosong di
+% +<model>/+ops/. Placeholder tersebut ditimpa dengan implementasi di folder
+% onnx_patches/ (mis. Resize bilinear align_corners pada DeepLabV3+), lalu
+% jaringan diinisialisasi agar siap dipakai predict.
+    patched = false;
+    patches = dir(fullfile(patch_dir, '*.m'));
+    for k = 1:numel(patches)
+        target = fullfile(pkg_dir, '+ops', patches(k).name);
+        if isfile(target) && contains(fileread(target), 'Placeholder function')
+            copyfile(fullfile(patch_dir, patches(k).name), target, 'f');
+            patched = true;
+        end
+    end
+    if patched
+        rehash;
+    end
+    if ~net.Initialized
+        in_size = net.Layers(1).InputSize;
+        net = initialize(net, dlarray(zeros([in_size 1], 'single'), 'SSCB'));
     end
 end
