@@ -162,8 +162,10 @@ function main()
     axOrig  = axes('Parent', pnlRight, 'Position', [0.03, 0.35, 0.29, 0.45]);
     axSplit = axes('Parent', pnlRight, 'Position', [0.35, 0.35, 0.29, 0.45]);
     axMerge = axes('Parent', pnlRight, 'Position', [0.68, 0.35, 0.29, 0.45]);
+    axMask  = axes('Parent', pnlRight, 'Position', [0.04, 0.05, 0.43, 0.38], ...
+                   'Visible', 'off', 'PickableParts', 'none');
     
-    axis([axOrig axSplit axMerge], 'off');
+    axis([axOrig axSplit axMerge axMask], 'off');
     title(axOrig, 'Citra Asli');
     title(axSplit, 'Tahap 1 (Menunggu)');
     title(axMerge, 'Tahap 2 (Menunggu)');
@@ -171,6 +173,7 @@ function main()
     axtoolbar(axOrig, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
     axtoolbar(axSplit, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
     axtoolbar(axMerge, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
+    axtoolbar(axMask, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
 
     % Legenda warna 11 kelas CamVid (hanya tampil pada mode Deep Learning)
     pnlLegend = uipanel('Parent', pnlRight, 'Title', 'Legenda Kelas CamVid (Hitam = Void / tidak berlabel)', ...
@@ -338,6 +341,25 @@ function main()
         end
     end
 
+    function setAxesLayout(isEdgeMode)
+        if isEdgeMode
+            % Tata letak 2x2 khusus Edge Detection
+            set(axOrig,  'Position', [0.04, 0.51, 0.43, 0.38]);
+            set(axSplit, 'Position', [0.53, 0.51, 0.43, 0.38]);
+            set(axMask,  'Position', [0.04, 0.05, 0.43, 0.38], 'PickableParts', 'all');
+            set(axMerge, 'Position', [0.53, 0.05, 0.43, 0.38]);
+        else
+            % Tata letak 1x3 untuk Split and Merge & Deep Learning
+            set(axOrig,  'Position', [0.03, 0.35, 0.29, 0.45]);
+            set(axSplit, 'Position', [0.35, 0.35, 0.29, 0.45]);
+            set(axMerge, 'Position', [0.68, 0.35, 0.29, 0.45]);
+            cla(axMask, 'reset');
+            axis(axMask, 'off');
+            title(axMask, '');
+            set(axMask, 'Visible', 'off', 'PickableParts', 'none');
+        end
+    end
+
     % --- Transisi Modul Utama ---
     function methodChanged(~, ~)
         val = get(popMethod, 'Value');
@@ -356,6 +378,7 @@ function main()
         set(btnEvalView, 'Visible', 'off');
         
         if val == 1
+            setAxesLayout(false);
             set(groupSplitMerge, 'Visible', 'on');
             set(btnProcess, 'Visible', 'on'); 
             title(axSplit, 'Tahap Split (Menunggu)');
@@ -363,6 +386,7 @@ function main()
             resetCanvas();
             
         elseif val == 2
+            setAxesLayout(true);
             set(groupEdge, 'Visible', 'on');
             set(btnProcess, 'Visible', 'off'); 
             title(axSplit, 'Edge Map (Menunggu)');
@@ -381,6 +405,7 @@ function main()
             end
             
         elseif val == 3
+            setAxesLayout(false);
             set(groupCNN, 'Visible', 'on');
             set(pnlLegend, 'Visible', 'on');
             set(btnProcess, 'Visible', 'on');
@@ -940,10 +965,14 @@ function main()
             title(axMerge, sprintf('Tahap Merge (%d Region)', appData.numRegions));
             
         elseif valMethod == 2
-            imshow(appData.resEdgeMap, 'Parent', axSplit);
-            imshow(appData.resImgOut, 'Parent', axMerge);
+            axis(axMask, 'on');
+            imshow(appData.resEdgeMap,  'Parent', axSplit);
+            imshow(appData.resEdgeMask, 'Parent', axMask);
+            imshow(appData.resImgOut,   'Parent', axMerge);
             title(axSplit, 'Edge Map');
+            title(axMask,  'Morph + Fill Holes');
             title(axMerge, 'Segmented Object');
+            axtoolbar(axMask, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
         end
         axtoolbar(axSplit, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
         axtoolbar(axMerge, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
@@ -983,22 +1012,29 @@ function main()
         showEvalView(false);
         cla(axSplit, 'reset');
         cla(axMerge, 'reset');
-        axis([axSplit axMerge], 'off');
+        cla(axMask,  'reset');
+        axis([axSplit axMerge axMask], 'off');
 
-        appData.resImgOut = [];
-        appData.predIdx   = [];
+        appData.resImgOut   = [];
+        appData.resEdgeMap  = [];
+        appData.resEdgeMask = [];
+        appData.predIdx     = [];
         set(tblMetrics, 'Data', cell(0,2));
 
         val = get(popMethod, 'Value');
         if val == 1
             title(axSplit, 'Tahap Split (Menunggu)');
             title(axMerge, 'Tahap Merge (Menunggu)');
+            title(axMask, '');
         elseif val == 2
             title(axSplit, 'Edge Map (Menunggu)');
+            title(axMask,  'Morph + Fill Holes (Menunggu)');
             title(axMerge, 'Segmented Object (Menunggu)');
+            axtoolbar(axMask, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
         else
             title(axSplit, 'Ground Truth (Menunggu)');
             title(axMerge, 'Prediksi CNN (Menunggu)');
+            title(axMask, '');
         end
         
         axtoolbar(axSplit, {'export', 'pan', 'zoomin', 'zoomout', 'restoreview'});
