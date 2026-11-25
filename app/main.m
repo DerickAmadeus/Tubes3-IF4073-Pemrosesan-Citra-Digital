@@ -875,7 +875,7 @@ function main()
             elseif strcmp(methodEdge, 'log')
                 [Jedge, err] = edge_detector(appData.imgOrig, methodEdge, sigma, variantStr, custom_H);
             elseif strcmp(methodEdge, 'canny')
-                [Jedge, err] = edge_detector(appData.imgOrig, methodEdge, true, [], sigma);
+                [Jedge, err] = edge_detector(appData.imgOrig, methodEdge, false, [], sigma);
             else
                 [Jedge, err] = edge_detector(appData.imgOrig, methodEdge);
             end
